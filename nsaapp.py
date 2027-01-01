@@ -1,4 +1,4 @@
-# NSA VERSION 2.0
+# NSA VERSION 2.4
 import streamlit as st, pandas as pd, os, hashlib, secrets, string, base64, io, re, time
 from datetime import date, timedelta, datetime
 st.set_page_config(page_title="Nsa App",page_icon="🔧",layout="wide")
@@ -69,7 +69,7 @@ def wa_link(phone,name,msg=""):
     ph=norm_phone(phone);pi="233"+ph[1:] if ph.startswith("0") else ph
     return f"[📞 Call {ph}](tel:{ph})  |  [💬 WhatsApp](https://wa.me/{pi}?text={msg})"
 artisans=load(ARTISANS,ART_COLS);jobs=load(JOBS,JOB_COLS);payments=load(PAYMENTS,PAY_COLS);works=load(WORKS,WORK_COLS)
-st.title("🔧 NSA APP Version 2.2");st.subheader("Artisans for Ghana");st.write("Find trusted artisan near you. Adwuma pa, nsa pa.");st.caption("Developed by Darkwah Boateng")
+st.title("🔧 NSA APP Version 2.4");st.subheader("Artisans for Ghana");st.write("Find trusted artisan near you. Adwuma pa, nsa pa.");st.caption("Developed by Darkwah Boateng")
 st.warning("Safety: Use Verified ✅ artisans. Do not pay full money before work. Never send MoMo PIN or password to anybody.");st.divider()
 for k,v in [("admin_logged",False),("tries",0),("lock_until",0),("admin_tries",0),("logged_phone","")]:
     if k not in st.session_state: st.session_state[k]=v
@@ -298,7 +298,14 @@ if st.session_state.logged_phone=="":
                     st.error("Wrong phone or password")
                 else: st.session_state.tries=0;st.session_state.logged_phone=lp;st.session_state.login_time=time.time();audit(m.iloc[0]["artisan_name"],"Login",lp);st.rerun()
         st.divider();st.subheader("Forgot Password?")
-        st.info("Forgot password? WhatsApp admin +233246963816 for reset. Admin can reset in Admin Panel.")
+        st.write("Submit reset request. Admin will reset your password. No recovery code needed.")
+        fname=st.text_input("Your Full Name",key="forgot_name");fphone=norm_phone(st.text_input("Artisan Phone Number",key="forgot_phone"))
+        if st.button("Submit Password Reset Request",key="forgot_btn"):
+            if not fname or not valid_phone(fphone): st.error("Type your name and correct Ghana phone number")
+            elif fphone not in artisans["phone"].tolist(): st.error("Phone not registered in NSA")
+            else:
+                df=load(FEEDBACK,["date","name","category","message"]);save(pd.concat([df,pd.DataFrame([{"date":str(date.today()),"name":fname,"category":"Password Reset Request","message":f"Please reset NSA password for {fname}, phone {fphone}"}])],ignore_index=True),FEEDBACK);st.success("Request sent to admin. WhatsApp +233246963816 to confirm faster.")
+        st.markdown("[WhatsApp Admin for Password Reset](https://wa.me/233246963816?text=Hello%20Admin,%20please%20reset%20my%20NSA%20password)")
     with tab3:
         st.header("Register as Artisan");an=st.text_input("Full Name",key="reg_name");tr=st.selectbox("Trade",TRADES,key="reg_trade");town2=st.selectbox("Town / Area",TOWNS,key="reg_town");loc2=st.text_input("Location",key="reg_loc");ph2=norm_phone(st.text_input("Phone Number",key="reg_phone"))
         addr=st.text_input("Shop Address",key="reg_address");exp=st.text_input("Experience e.g. 5 years",key="reg_exp");price=st.text_input("Price Note e.g. From GH₵100",key="reg_price")
