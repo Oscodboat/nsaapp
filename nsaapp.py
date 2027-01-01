@@ -1,9 +1,10 @@
+# NSA VERSION 2.0
 import streamlit as st, pandas as pd, os, hashlib, secrets, string, base64, io, re, time
 from datetime import date, timedelta, datetime
 st.set_page_config(page_title="Nsa App",page_icon="🔧",layout="wide")
 if "privacy" in st.query_params:
     st.title("NSA Privacy Policy");st.write("NSA helps customers find artisans in Ghana. We collect artisan name, trade, phone, address, pictures, price list and records entered to show artisan to customers and operate jobs, chat, quotation and deposits. Customer phone and job details are used to contact artisan. We do not sell personal data. Passwords are stored hashed. Contact DARFOS on WhatsApp +233246963816 to correct or delete data.");st.stop()
-ARTISANS="artisans.csv";JOBS="jobs.csv";PAYMENTS="payments.csv";WORKS="works.csv";AUDIT="audit.csv";REVIEWS="reviews.csv";PRICES="prices.csv";CHATS="chats.csv";QUOTES="quotes.csv";FAVS="favorites.csv";DEPOSITS="deposits.csv";REFS="referrals.csv";COMPLAINTS="complaints.csv"
+ARTISANS="artisans.csv";JOBS="jobs.csv";PAYMENTS="payments.csv";WORKS="works.csv";AUDIT="audit.csv";REVIEWS="reviews.csv";PRICES="prices.csv";CHATS="chats.csv";QUOTES="quotes.csv";FAVS="favorites.csv";DEPOSITS="deposits.csv";REFS="referrals.csv";COMPLAINTS="complaints.csv";FEEDBACK="feedback.csv";PROOF="payment_proofs.csv";BROADCAST="broadcast.csv"
 TOWNS=["Accra","Tema","Madina","Osu","Spintex","Kasoa","Kumasi","Takoradi","Tamale","Cape Coast","Ho","Koforidua","Sunyani","Bolgatanga","Wa","Techiman","Obuasi","Tarkwa","Ashaiman","Nungua","Dansoman","Achimota","Legon","Adenta","Other"]
 TRADES=["Plumber","Electrician","Carpenter","Mason","Painter","Mechanic","Welder","Tiler","AC Repair","Fridge Repair","Barber","Hairdresser","Tailor","Caterer","Cleaner","Other"]
 ART_COLS=["artisan_name","trade","location","town","phone","password","recovery_code","experience","price_note","address","profile_picture","availability","id_picture","verified","expiry_date"]
@@ -18,7 +19,22 @@ DEP_COLS=["date","artisan_name","artisan_phone","customer_name","customer_phone"
 REF_COLS=["date","inviter_name","inviter_phone","invited_name","invited_phone","invite_type"]
 COMP_COLS=["date","artisan_name","artisan_phone","customer_name","customer_phone","complaint","status"]
 FAV_COLS=["customer_phone","artisan_name","artisan_phone","trade"]
+SUPA=None
+try:
+    from supabase import create_client
+    if "SUPABASE_URL" in st.secrets and "SUPABASE_KEY" in st.secrets: SUPA=create_client(st.secrets["SUPABASE_URL"],st.secrets["SUPABASE_KEY"])
+except Exception: SUPA=None
 def load(f,cols):
+    if SUPA:
+        try:
+            r=SUPA.table("nsa_data").select("*").eq("name",f).execute().data
+            if r and r[0].get("data"):
+                df=pd.read_csv(io.StringIO(r[0]["data"]),dtype=str).fillna("")
+                for c in cols:
+                    if c not in df.columns: df[c]=""
+                return df[cols]
+            return pd.DataFrame(columns=cols)
+        except Exception: pass
     if os.path.exists(f):
         df=pd.read_csv(f,dtype=str).fillna("")
         for c in cols:
@@ -31,6 +47,9 @@ def clean(x):
 def save(df,f):
     df=df.copy()
     for c in df.columns: df[c]=df[c].apply(lambda x:x if str(x).startswith("data:image") else clean(x))
+    if SUPA:
+        try: SUPA.table("nsa_data").upsert({"name":f,"data":df.to_csv(index=False)}).execute();return
+        except Exception as e: st.error(f"Supabase save failed: {e}");return
     df.to_csv(f,index=False)
 def hp(p,phone): return hashlib.sha256((phone.strip()+"|"+p).encode()).hexdigest()
 def strong(p): return len(p)>=8 and any(c.isupper() for c in p) and any(c.islower() for c in p) and any(c.isdigit() for c in p)
@@ -50,11 +69,11 @@ def wa_link(phone,name,msg=""):
     ph=norm_phone(phone);pi="233"+ph[1:] if ph.startswith("0") else ph
     return f"[📞 Call {ph}](tel:{ph})  |  [💬 WhatsApp](https://wa.me/{pi}?text={msg})"
 artisans=load(ARTISANS,ART_COLS);jobs=load(JOBS,JOB_COLS);payments=load(PAYMENTS,PAY_COLS);works=load(WORKS,WORK_COLS)
-st.title("🔧 NSA APP");st.subheader("Artisans for Ghana");st.write("Find trusted artisan near you. Adwuma pa, nsa pa.")
+st.title("🔧 NSA APP Version 2.0");st.subheader("Artisans for Ghana");st.write("Find trusted artisan near you. Adwuma pa, nsa pa.");st.caption("Developed by Darkwah Boateng")
 st.warning("Safety: Use Verified ✅ artisans. Do not pay full money before work. Never send MoMo PIN or password to anybody.");st.divider()
 for k,v in [("admin_logged",False),("tries",0),("lock_until",0),("admin_tries",0),("logged_phone","")]:
     if k not in st.session_state: st.session_state[k]=v
-if st.query_params.get("admin")=="1":
+if st.session_state.get("admin_logged"):
     st.header("🔐 Nsa Admin Panel")
     if not st.session_state.admin_logged:
         ap=st.text_input("Enter Admin Password",type="password",key="admin_pass")
@@ -64,7 +83,16 @@ if st.query_params.get("admin")=="1":
             elif ap==admin_pw: st.session_state.admin_logged=True;st.session_state.admin_tries=0;audit("ADMIN","Admin Login","");st.rerun()
             else: st.session_state.admin_tries+=1;audit("ADMIN","Failed Admin Login","");st.error("Wrong password")
     else:
-        st.success("Welcome Admin");st.warning("Set ADMIN_PASSWORD in Streamlit Secrets.")
+        st.success("Welcome Admin");st.caption(f"Supabase connected: {SUPA is not None} | Developed by Darkwah Boateng")
+        amenu=st.selectbox("☰ Admin Menu - Choose Option",["Admin Dashboard","All Artisans","Verified Artisans","All Jobs","All Payments","Complaints","Broadcast Message","Messages / Feedback","Payment Proofs","Statistics","Reports / Backup","Supabase Status"],key="admin_menu");st.header(amenu)
+        c1,c2,c3,c4=st.columns(4);c1.metric("Artisans",len(artisans));c2.metric("Jobs",len(jobs));c3.metric("Payments",len(payments));c4.metric("Works",len(works))
+        st.subheader("Broadcast Message");bmsg=st.text_area("Announcement",key="b_msg")
+        if st.button("Send Broadcast",key="b_btn"):
+            df=load(BROADCAST,["date","message"]);save(pd.concat([df,pd.DataFrame([{"date":str(date.today()),"message":bmsg}])],ignore_index=True),BROADCAST);st.success("Broadcast sent")
+        st.subheader("Messages / Feedback");fdf=load(FEEDBACK,["date","name","category","message"])
+        if not fdf.empty: st.dataframe(fdf.tail(100),use_container_width=True)
+        st.subheader("Payment Proofs");pdf_=load(PROOF,["date","name","amount","txn","phone"])
+        if not pdf_.empty: st.dataframe(pdf_.tail(100),use_container_width=True)
         if st.button("Logout",key="admin_out"): st.session_state.admin_logged=False;st.rerun()
         st.dataframe(artisans.drop(columns=["password","recovery_code","profile_picture","id_picture"],errors="ignore"),use_container_width=True)
         if not artisans.empty:
@@ -87,7 +115,7 @@ if st.query_params.get("admin")=="1":
             if not df.empty: st.download_button(f"Download {label} Backup",df.to_csv(index=False).encode(),fn,"text/csv",key=f"bk_{label}")
     st.stop()
 if st.session_state.logged_phone=="":
-    tab_em,tab1,tab_show,tab_chat,tab_my,tab2,tab3=st.tabs(["🚨 Emergency","Find Artisan","Showcase Work","Chat Artisan","My Jobs & Quotes","Artisan Login","Register as Artisan"])
+    tab_em,tab1,tab_show,tab_chat,tab_my,tab2,tab3,tab_admin=st.tabs(["🚨 Emergency","Find Artisan","Showcase Work","Chat Artisan","My Jobs & Quotes","Artisan Login","Register as Artisan","Admin Login"])
     with tab_em:
         st.header("🚨 Emergency Artisan - Urgent Job");st.error("Pipe burst, no light, door locked? Send urgent request.")
         etrade=st.selectbox("Trade Needed",TRADES,key="em_trade");etown=st.selectbox("Town / Area",TOWNS,key="em_town")
@@ -291,7 +319,16 @@ if st.session_state.logged_phone=="":
             else:
                 ex=str(date.today()+timedelta(days=3));rec="".join(secrets.choice(string.ascii_uppercase+string.digits) for _ in range(8))
                 save(pd.concat([artisans,pd.DataFrame([{"artisan_name":an,"trade":tr,"location":loc2,"town":town2,"phone":ph2,"password":hp(pw,ph2),"recovery_code":hp(rec,ph2),"experience":exp,"price_note":price,"address":addr,"profile_picture":prof_img,"availability":"Available","id_picture":id_img,"verified":"No","expiry_date":ex}])],ignore_index=True),ARTISANS)
-                st.success(f"Registered. Trial ends {ex}");st.warning(f"Write Recovery Code: {rec}")
+                st.success(f"Registered. Trial ends {ex}");st.info("Forgot password? WhatsApp admin +233246963816")
+    with tab_admin:
+        st.header("Admin Login");ap2=st.text_input("Admin Password",type="password",key="admin_tab_pass")
+        if st.button("Login as Admin",key="admin_tab_btn"):
+            admin_pw="nsa2026"
+            try:
+                if "ADMIN_PASSWORD" in st.secrets: admin_pw=str(st.secrets["ADMIN_PASSWORD"])
+            except Exception: pass
+            if ap2==admin_pw: st.session_state.admin_logged=True;st.rerun()
+            else: st.error("Wrong admin password")
     st.sidebar.info("Artisan Trial: 3 Days\nAfter trial: GH₵50 / month\nPay MoMo: 024 696 3816\nWhatsApp: +233246963816");st.stop()
 if time.time()-st.session_state.get("login_time",time.time())>1800:
     st.session_state.logged_phone="";st.warning("Session expired. Login again.");st.rerun()
@@ -304,7 +341,9 @@ try:
     if date.today()>pd.to_datetime(me["expiry_date"]).date(): st.error("Expired. Pay GH₵50 to MoMo 024 696 3816, WhatsApp +233246963816");st.stop()
 except SystemExit: raise
 except: pass
-menu=st.sidebar.selectbox("Menu",["Home / Dashboard","My Job Requests","Record Job Done","Record Payment","Add My Work Showcase","My Profile Picture","My Price List","Send Quotation","Upload ID / Ghana Card","Customer Deposits","Chat Messages","My Payments / Monthly Earnings","Download Reports","Change Password"],key="menu")
+bdf=load(BROADCAST,["date","message"])
+if not bdf.empty: st.info("📢 Admin Announcement: "+str(bdf.iloc[-1]["message"]))
+menu=st.selectbox("☰ Menu - Choose Option",["Home / Dashboard","My Job Requests","Record Job Done","Record Payment","Add My Work Showcase","My Profile Picture","My Price List","Send Quotation","Upload ID / Ghana Card","Customer Deposits","Chat Messages","My Payments / Monthly Earnings","Payment Proof / Renew","Send Message to Admin","Download Reports","Change Password"],key="menu")
 st.sidebar.info("Pay MoMo: 024 696 3816\nWhatsApp: +233246963816")
 my_jobs=load(JOBS,JOB_COLS);my_jobs=my_jobs[my_jobs["artisan_phone"]==st.session_state.logged_phone]
 my_pay=load(PAYMENTS,PAY_COLS);my_pay=my_pay[my_pay["artisan_name"]==my]
@@ -434,6 +473,14 @@ elif menu=="My Payments / Monthly Earnings":
         monthly=df.groupby("month")["amount_num"].sum().reset_index().rename(columns={"month":"Month","amount_num":"Earnings GH₵"})
         st.subheader("Monthly Earnings Report");st.dataframe(monthly,use_container_width=True);st.bar_chart(monthly.set_index("Month"))
         st.dataframe(my_pay,use_container_width=True)
+elif menu=="Payment Proof / Renew":
+    st.header("Payment Proof / Renew NSA");st.write("Pay MoMo 024 696 3816, submit transaction ID.");txn=st.text_input("MoMo Transaction ID",key="proof_txn");amt=st.number_input("Amount Paid GHc",min_value=1.0,step=1.0,key="proof_amt")
+    if st.button("Submit Payment Proof",key="proof_btn"):
+        df=load(PROOF,["date","name","amount","txn","phone"]);save(pd.concat([df,pd.DataFrame([{"date":str(date.today()),"name":my,"amount":amt,"txn":txn,"phone":st.session_state.logged_phone}])],ignore_index=True),PROOF);st.success("Payment proof submitted.")
+elif menu=="Send Message to Admin":
+    st.header("Send Message to Admin");cat=st.selectbox("Category",["Suggestion","Problem","Payment / Renewal","Other"],key="msg_cat");msg=st.text_area("Message",key="msg_text")
+    if st.button("Send Message",key="msg_btn"):
+        df=load(FEEDBACK,["date","name","category","message"]);save(pd.concat([df,pd.DataFrame([{"date":str(date.today()),"name":my,"category":cat,"message":msg}])],ignore_index=True),FEEDBACK);st.success("Message sent to admin.")
 elif menu=="Download Reports":
     st.header("Download Reports")
     if not my_jobs.empty: st.download_button("Download My Jobs",my_jobs.to_csv(index=False).encode(),"nsa_jobs.csv","text/csv",key="dl_jobs")
