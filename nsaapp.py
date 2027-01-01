@@ -4,7 +4,7 @@ from datetime import date, timedelta, datetime
 st.set_page_config(page_title="Nsa App",page_icon="🔧",layout="wide")
 if "privacy" in st.query_params:
     st.title("NSA Privacy Policy");st.write("NSA helps customers find artisans in Ghana. We collect artisan name, trade, phone, address, pictures, price list and records entered to show artisan to customers and operate jobs, chat, quotation and deposits. Customer phone and job details are used to contact artisan. We do not sell personal data. Passwords are stored hashed. Contact DARFOS on WhatsApp +233246963816 to correct or delete data.");st.stop()
-ARTISANS="artisans.csv";JOBS="jobs.csv";PAYMENTS="payments.csv";WORKS="works.csv";AUDIT="audit.csv";REVIEWS="reviews.csv";PRICES="prices.csv";CHATS="chats.csv";QUOTES="quotes.csv";FAVS="favorites.csv";DEPOSITS="deposits.csv";REFS="referrals.csv";COMPLAINTS="complaints.csv";FEEDBACK="feedback.csv";PROOF="payment_proofs.csv";BROADCAST="broadcast.csv"
+ARTISANS="artisans.csv";JOBS="jobs.csv";PAYMENTS="payments.csv";WORKS="works.csv";AUDIT="audit.csv";REVIEWS="reviews.csv";PRICES="prices.csv";CHATS="chats.csv";QUOTES="quotes.csv";FAVS="favorites.csv";DEPOSITS="deposits.csv";REFS="referrals.csv";COMPLAINTS="complaints.csv";FEEDBACK="feedback.csv";PROOF="payment_proofs.csv";BROADCAST="broadcast.csv";BOOKINGS="bookings.csv"
 TOWNS=["Accra","Tema","Madina","Osu","Spintex","Kasoa","Kumasi","Takoradi","Tamale","Cape Coast","Ho","Koforidua","Sunyani","Bolgatanga","Wa","Techiman","Obuasi","Tarkwa","Ashaiman","Nungua","Dansoman","Achimota","Legon","Adenta","Other"]
 TRADES=["Plumber","Electrician","Carpenter","Mason","Painter","Mechanic","Welder","Tiler","AC Repair","Fridge Repair","Barber","Hairdresser","Tailor","Caterer","Cleaner","Other"]
 ART_COLS=["artisan_name","trade","location","town","phone","password","recovery_code","experience","price_note","address","profile_picture","availability","id_picture","verified","expiry_date"]
@@ -69,7 +69,7 @@ def wa_link(phone,name,msg=""):
     ph=norm_phone(phone);pi="233"+ph[1:] if ph.startswith("0") else ph
     return f"[📞 Call {ph}](tel:{ph})  |  [💬 WhatsApp](https://wa.me/{pi}?text={msg})"
 artisans=load(ARTISANS,ART_COLS);jobs=load(JOBS,JOB_COLS);payments=load(PAYMENTS,PAY_COLS);works=load(WORKS,WORK_COLS)
-st.title("🔧 NSA APP Version 2.0");st.subheader("Artisans for Ghana");st.write("Find trusted artisan near you. Adwuma pa, nsa pa.");st.caption("Developed by Darkwah Boateng")
+st.title("🔧 NSA APP Version 2.1");st.subheader("Artisans for Ghana");st.write("Find trusted artisan near you. Adwuma pa, nsa pa.");st.caption("Developed by Darkwah Boateng")
 st.warning("Safety: Use Verified ✅ artisans. Do not pay full money before work. Never send MoMo PIN or password to anybody.");st.divider()
 for k,v in [("admin_logged",False),("tries",0),("lock_until",0),("admin_tries",0),("logged_phone","")]:
     if k not in st.session_state: st.session_state[k]=v
@@ -89,6 +89,13 @@ if st.session_state.get("admin_logged"):
         st.subheader("Broadcast Message");bmsg=st.text_area("Announcement",key="b_msg")
         if st.button("Send Broadcast",key="b_btn"):
             df=load(BROADCAST,["date","message"]);save(pd.concat([df,pd.DataFrame([{"date":str(date.today()),"message":bmsg}])],ignore_index=True),BROADCAST);st.success("Broadcast sent")
+        st.subheader("Delete / Block Artisan")
+        if not artisans.empty:
+            dsel=st.selectbox("Select Artisan to Delete/Block",(artisans["artisan_name"]+" - "+artisans["phone"]).tolist(),key="admin_del_sel");dph=dsel.split(" - ")[-1]
+            if st.button("Block Artisan",key="admin_block"):
+                all_a=load(ARTISANS,ART_COLS);all_a.loc[all_a["phone"]==dph,"availability"]="Blocked";save(all_a,ARTISANS);st.success("Artisan blocked")
+            if st.button("Delete Artisan",key="admin_delete"):
+                all_a=load(ARTISANS,ART_COLS);all_a=all_a[all_a["phone"]!=dph];save(all_a,ARTISANS);st.success("Artisan deleted")
         st.subheader("Messages / Feedback");fdf=load(FEEDBACK,["date","name","category","message"])
         if not fdf.empty: st.dataframe(fdf.tail(100),use_container_width=True)
         st.subheader("Payment Proofs");pdf_=load(PROOF,["date","name","amount","txn","phone"])
@@ -343,7 +350,7 @@ except SystemExit: raise
 except: pass
 bdf=load(BROADCAST,["date","message"])
 if not bdf.empty: st.info("📢 Admin Announcement: "+str(bdf.iloc[-1]["message"]))
-menu=st.selectbox("☰ Menu - Choose Option",["Home / Dashboard","My Job Requests","Record Job Done","Record Payment","Add My Work Showcase","My Profile Picture","My Price List","Send Quotation","Upload ID / Ghana Card","Customer Deposits","Chat Messages","My Payments / Monthly Earnings","Payment Proof / Renew","Send Message to Admin","Download Reports","Change Password"],key="menu")
+menu=st.selectbox("☰ Menu - Choose Option",["Home / Dashboard","My Job Requests","Record Job Done","Record Payment","Add My Work Showcase","My Profile Picture","My Price List","Send Quotation","Upload ID / Ghana Card","Customer Deposits","Chat Messages","My Payments / Monthly Earnings","My Availability","Bookings","Update Job Status","My Reviews","Earnings Summary","Payment Proof / Renew","Send Message to Admin","Download Reports","Change Password"],key="menu")
 st.sidebar.info("Pay MoMo: 024 696 3816\nWhatsApp: +233246963816")
 my_jobs=load(JOBS,JOB_COLS);my_jobs=my_jobs[my_jobs["artisan_phone"]==st.session_state.logged_phone]
 my_pay=load(PAYMENTS,PAY_COLS);my_pay=my_pay[my_pay["artisan_name"]==my]
@@ -473,6 +480,29 @@ elif menu=="My Payments / Monthly Earnings":
         monthly=df.groupby("month")["amount_num"].sum().reset_index().rename(columns={"month":"Month","amount_num":"Earnings GH₵"})
         st.subheader("Monthly Earnings Report");st.dataframe(monthly,use_container_width=True);st.bar_chart(monthly.set_index("Month"))
         st.dataframe(my_pay,use_container_width=True)
+elif menu=="My Availability":
+    st.header("My Availability");status=st.selectbox("Status",["Available","Busy","Closed Today"],key="avail_status")
+    if st.button("Save Availability",key="avail_btn"):
+        all_a=load(ARTISANS,ART_COLS);all_a.loc[all_a["phone"]==st.session_state.logged_phone,"availability"]=status;save(all_a,ARTISANS);st.success(f"Status: {status}");st.rerun()
+elif menu=="Bookings":
+    st.header("Bookings");df=load(BOOKINGS,["date","artisan_name","artisan_phone","customer_name","customer_phone","booking_date","booking_time","service","status"]);mine=df[df["artisan_phone"]==st.session_state.logged_phone] if not df.empty else df;st.dataframe(mine,use_container_width=True)
+    if not mine.empty:
+        labels=(mine["customer_name"]+" - "+mine["booking_date"]+" "+mine["booking_time"]).tolist();sel=st.selectbox("Select Booking",labels,key="book_sel");idx=mine.index[labels.index(sel)];new_status=st.selectbox("New Status",["Pending","Accepted","Done","Cancelled"],key="book_status")
+        if st.button("Update Booking Status",key="book_btn"):
+            allb=load(BOOKINGS,["date","artisan_name","artisan_phone","customer_name","customer_phone","booking_date","booking_time","service","status"]);allb.loc[idx,"status"]=new_status;save(allb,BOOKINGS);st.success("Booking updated");st.rerun()
+elif menu=="Update Job Status":
+    st.header("Update Job Status");st.dataframe(my_jobs,use_container_width=True)
+    if not my_jobs.empty:
+        labels=(my_jobs["date"]+" - "+my_jobs["customer_name"]+" - "+my_jobs["job_description"]).tolist();sel=st.selectbox("Select Job",labels,key="job_sel");idx=my_jobs.index[labels.index(sel)];new_status=st.selectbox("Status",["Pending","Accepted","In Progress","Done","Cancelled"],key="job_status")
+        if st.button("Save Job Status",key="job_status_btn"):
+            allj=load(JOBS,JOB_COLS);allj.loc[idx,"status"]=new_status;save(allj,JOBS);st.success("Job status updated");st.rerun()
+elif menu=="My Reviews":
+    st.header("My Reviews");df=load(REVIEWS,REV_COLS);mine=df[df["artisan_phone"]==st.session_state.logged_phone] if not df.empty else df
+    if not mine.empty: st.metric("Average Stars",f"{pd.to_numeric(mine['stars'],errors='coerce').mean():.1f}/5")
+    st.dataframe(mine,use_container_width=True)
+elif menu=="Earnings Summary":
+    st.header("Earnings Summary")
+    total=pd.to_numeric(my_pay["amount"],errors="coerce").sum() if not my_pay.empty else 0;st.metric("Total Earned GHc",f"{total:,.2f}");st.metric("Total Jobs",len(my_jobs));st.dataframe(my_pay,use_container_width=True)
 elif menu=="Payment Proof / Renew":
     st.header("Payment Proof / Renew NSA");st.write("Pay MoMo 024 696 3816, submit transaction ID.");txn=st.text_input("MoMo Transaction ID",key="proof_txn");amt=st.number_input("Amount Paid GHc",min_value=1.0,step=1.0,key="proof_amt")
     if st.button("Submit Payment Proof",key="proof_btn"):
