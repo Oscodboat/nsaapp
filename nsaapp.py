@@ -1,4 +1,4 @@
-# NSA VERSION 2.4
+# NSA VERSION 2.5
 import streamlit as st, pandas as pd, os, hashlib, secrets, string, base64, io, re, time
 from datetime import date, timedelta, datetime
 st.set_page_config(page_title="Nsa App",page_icon="🔧",layout="wide")
@@ -69,7 +69,7 @@ def wa_link(phone,name,msg=""):
     ph=norm_phone(phone);pi="233"+ph[1:] if ph.startswith("0") else ph
     return f"[📞 Call {ph}](tel:{ph})  |  [💬 WhatsApp](https://wa.me/{pi}?text={msg})"
 artisans=load(ARTISANS,ART_COLS);jobs=load(JOBS,JOB_COLS);payments=load(PAYMENTS,PAY_COLS);works=load(WORKS,WORK_COLS)
-st.title("🔧 NSA APP Version 2.4");st.subheader("Artisans for Ghana");st.write("Find trusted artisan near you. Adwuma pa, nsa pa.");st.caption("Developed by Darkwah Boateng")
+st.title("🔧 NSA APP Version 2.5");st.subheader("Artisans for Ghana");st.write("Find trusted artisan near you. Adwuma pa, nsa pa.");st.caption("Developed by Darkwah Boateng")
 st.warning("Safety: Use Verified ✅ artisans. Do not pay full money before work. Never send MoMo PIN or password to anybody.");st.divider()
 for k,v in [("admin_logged",False),("tries",0),("lock_until",0),("admin_tries",0),("logged_phone","")]:
     if k not in st.session_state: st.session_state[k]=v
@@ -350,7 +350,7 @@ except SystemExit: raise
 except: pass
 bdf=load(BROADCAST,["date","message"])
 if not bdf.empty: st.info("📢 Admin Announcement: "+str(bdf.iloc[-1]["message"]))
-menu=st.selectbox("☰ Menu - Choose Option",["Home / Dashboard","My Job Requests","Record Job Done","Record Payment","Add My Work Showcase","My Profile Picture","My Price List","Send Quotation","Upload ID / Ghana Card","Customer Deposits","Chat Messages","My Payments / Monthly Earnings","My Availability","Bookings","Update Job Status","My Reviews","Earnings Summary","Payment Proof / Renew","Send Message to Admin","Download Reports","Change Password"],key="menu")
+menu=st.selectbox("☰ Menu - Choose Option",["Home / Dashboard","My Job Requests","Record Job Done","Record Payment","Add My Work Showcase","My Profile Picture","My Price List","Send Quotation","Upload ID / Ghana Card","Customer Deposits","Chat Messages","My Payments / Monthly Earnings","My Profile Page","Top Rated Artisans","Favorite Artisans","Refer Artisan","Complaints","My Availability","Bookings","Update Job Status","My Reviews","Earnings Summary","Payment Proof / Renew","Send Message to Admin","Download Reports","Change Password"],key="menu")
 st.sidebar.info("Pay MoMo: 024 696 3816\nWhatsApp: +233246963816")
 my_jobs=load(JOBS,JOB_COLS);my_jobs=my_jobs[my_jobs["artisan_phone"]==st.session_state.logged_phone]
 my_pay=load(PAYMENTS,PAY_COLS);my_pay=my_pay[my_pay["artisan_name"]==my]
@@ -480,6 +480,26 @@ elif menu=="My Payments / Monthly Earnings":
         monthly=df.groupby("month")["amount_num"].sum().reset_index().rename(columns={"month":"Month","amount_num":"Earnings GH₵"})
         st.subheader("Monthly Earnings Report");st.dataframe(monthly,use_container_width=True);st.bar_chart(monthly.set_index("Month"))
         st.dataframe(my_pay,use_container_width=True)
+elif menu=="My Profile Page":
+    st.header("My Profile Page - Customer View")
+    if str(me.get("profile_picture","")).startswith("data:image"): st.image(me["profile_picture"],width=220)
+    st.subheader(f"{my} - {me['trade']}");st.write(f"Location: {me['town']} {me['location']}");st.write(f"Address: {me['address']}");st.write(f"Experience: {me['experience']}");st.write(f"Price: {me['price_note']}");st.write(f"Status: {me['availability']} | Verified: {me['verified']}")
+    st.subheader("My Price List");df=load(PRICES,PRICE_COLS);st.dataframe(df[df["artisan_phone"]==st.session_state.logged_phone],use_container_width=True)
+    st.subheader("My Reviews");df=load(REVIEWS,REV_COLS);st.dataframe(df[df["artisan_phone"]==st.session_state.logged_phone],use_container_width=True)
+elif menu=="Top Rated Artisans":
+    st.header("Top Rated Artisans");df=load(REVIEWS,REV_COLS)
+    if df.empty: st.info("No review yet.")
+    else:
+        df["stars_num"]=pd.to_numeric(df["stars"],errors="coerce");st.dataframe(df.groupby(["artisan_name","artisan_phone"])["stars_num"].agg(["count","mean"]).sort_values("mean",ascending=False).reset_index(),use_container_width=True)
+elif menu=="Favorite Artisans":
+    st.header("Favorite Artisans");df=load(FAVS,FAV_COLS);st.dataframe(df,use_container_width=True)
+elif menu=="Refer Artisan":
+    st.header("Refer Artisan / Invite Friend");iname=st.text_input("Invited Name",key="ref_name");iphone=norm_phone(st.text_input("Invited Phone",key="ref_phone"));itype=st.selectbox("Invite Type",["Artisan","Customer"],key="ref_type")
+    if st.button("Save Referral",key="ref_btn"):
+        df=load(REFS,REF_COLS);save(pd.concat([df,pd.DataFrame([{"date":str(date.today()),"inviter_name":my,"inviter_phone":st.session_state.logged_phone,"invited_name":iname,"invited_phone":iphone,"invite_type":itype}])],ignore_index=True),REFS);st.success("Referral saved")
+    st.markdown("[Invite on WhatsApp](https://wa.me/?text=Join%20NSA%20App%20-%20Artisans%20for%20Ghana%20https://nsa-ghana.streamlit.app)")
+elif menu=="Complaints":
+    st.header("Complaints About Me");df=load(COMPLAINTS,COMP_COLS);mine=df[df["artisan_phone"]==st.session_state.logged_phone] if not df.empty else df;st.dataframe(mine,use_container_width=True)
 elif menu=="My Availability":
     st.header("My Availability");status=st.selectbox("Status",["Available","Busy","Closed Today"],key="avail_status")
     if st.button("Save Availability",key="avail_btn"):
