@@ -69,7 +69,7 @@ def wa_link(phone,name,msg=""):
     ph=norm_phone(phone);pi="233"+ph[1:] if ph.startswith("0") else ph
     return f"[📞 Call {ph}](tel:{ph})  |  [💬 WhatsApp](https://wa.me/{pi}?text={msg})"
 artisans=load(ARTISANS,ART_COLS);jobs=load(JOBS,JOB_COLS);payments=load(PAYMENTS,PAY_COLS);works=load(WORKS,WORK_COLS)
-st.title("🔧 NSA APP Version 2.1");st.subheader("Artisans for Ghana");st.write("Find trusted artisan near you. Adwuma pa, nsa pa.");st.caption("Developed by Darkwah Boateng")
+st.title("🔧 NSA APP Version 2.2");st.subheader("Artisans for Ghana");st.write("Find trusted artisan near you. Adwuma pa, nsa pa.");st.caption("Developed by Darkwah Boateng")
 st.warning("Safety: Use Verified ✅ artisans. Do not pay full money before work. Never send MoMo PIN or password to anybody.");st.divider()
 for k,v in [("admin_logged",False),("tries",0),("lock_until",0),("admin_tries",0),("logged_phone","")]:
     if k not in st.session_state: st.session_state[k]=v
@@ -298,13 +298,7 @@ if st.session_state.logged_phone=="":
                     st.error("Wrong phone or password")
                 else: st.session_state.tries=0;st.session_state.logged_phone=lp;st.session_state.login_time=time.time();audit(m.iloc[0]["artisan_name"],"Login",lp);st.rerun()
         st.divider();st.subheader("Forgot Password?")
-        fp=norm_phone(st.text_input("Artisan Phone Number",key="forgot_phone"));rc=st.text_input("Recovery Code",key="forgot_code");npw=st.text_input("New Password",type="password",key="forgot_new");cpw=st.text_input("Confirm New Password",type="password",key="forgot_confirm")
-        if st.button("Reset My Password",key="forgot_btn"):
-            m=artisans[(artisans["phone"]==fp)&(artisans["recovery_code"]==hp(rc.strip().upper(),fp))]
-            if m.empty: st.error("Wrong phone or recovery code")
-            elif not strong(npw): st.error("Use e.g. Nsa2026A")
-            elif npw!=cpw: st.error("Passwords do not match")
-            else: artisans.loc[artisans["phone"]==fp,"password"]=hp(npw,fp);save(artisans,ARTISANS);st.success("Password reset")
+        st.info("Forgot password? WhatsApp admin +233246963816 for reset. Admin can reset in Admin Panel.")
     with tab3:
         st.header("Register as Artisan");an=st.text_input("Full Name",key="reg_name");tr=st.selectbox("Trade",TRADES,key="reg_trade");town2=st.selectbox("Town / Area",TOWNS,key="reg_town");loc2=st.text_input("Location",key="reg_loc");ph2=norm_phone(st.text_input("Phone Number",key="reg_phone"))
         addr=st.text_input("Shop Address",key="reg_address");exp=st.text_input("Experience e.g. 5 years",key="reg_exp");price=st.text_input("Price Note e.g. From GH₵100",key="reg_price")
@@ -324,8 +318,7 @@ if st.session_state.logged_phone=="":
             elif pw!=cp: st.error("Passwords do not match")
             elif ph2 in artisans["phone"].tolist(): st.error("Phone already registered")
             else:
-                ex=str(date.today()+timedelta(days=3));rec="".join(secrets.choice(string.ascii_uppercase+string.digits) for _ in range(8))
-                save(pd.concat([artisans,pd.DataFrame([{"artisan_name":an,"trade":tr,"location":loc2,"town":town2,"phone":ph2,"password":hp(pw,ph2),"recovery_code":hp(rec,ph2),"experience":exp,"price_note":price,"address":addr,"profile_picture":prof_img,"availability":"Available","id_picture":id_img,"verified":"No","expiry_date":ex}])],ignore_index=True),ARTISANS)
+                save(pd.concat([artisans,pd.DataFrame([{"artisan_name":an,"trade":tr,"location":loc2,"town":town2,"phone":ph2,"password":hp(pw,ph2),"recovery_code":"","experience":exp,"price_note":price,"address":addr,"profile_picture":prof_img,"availability":"Available","id_picture":id_img,"verified":"No","expiry_date":ex}])],ignore_index=True),ARTISANS)
                 st.success(f"Registered. Trial ends {ex}");st.info("Forgot password? WhatsApp admin +233246963816")
     with tab_admin:
         st.header("Admin Login");ap2=st.text_input("Admin Password",type="password",key="admin_tab_pass")
