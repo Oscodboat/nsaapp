@@ -1,4 +1,4 @@
-# NSA VERSION 2.5
+# NSA VERSION 2.6
 import streamlit as st, pandas as pd, os, hashlib, secrets, string, base64, io, re, time
 from datetime import date, timedelta, datetime
 st.set_page_config(page_title="Nsa App",page_icon="🔧",layout="wide")
@@ -69,7 +69,7 @@ def wa_link(phone,name,msg=""):
     ph=norm_phone(phone);pi="233"+ph[1:] if ph.startswith("0") else ph
     return f"[📞 Call {ph}](tel:{ph})  |  [💬 WhatsApp](https://wa.me/{pi}?text={msg})"
 artisans=load(ARTISANS,ART_COLS);jobs=load(JOBS,JOB_COLS);payments=load(PAYMENTS,PAY_COLS);works=load(WORKS,WORK_COLS)
-st.title("🔧 NSA APP Version 2.5");st.subheader("Artisans for Ghana");st.write("Find trusted artisan near you. Adwuma pa, nsa pa.");st.caption("Developed by Darkwah Boateng")
+st.title("🔧 NSA APP Version 2.6");st.subheader("Artisans for Ghana");st.write("Find trusted artisan near you. Adwuma pa, nsa pa.");st.caption("Developed by Darkwah Boateng")
 st.warning("Safety: Use Verified ✅ artisans. Do not pay full money before work. Never send MoMo PIN or password to anybody.");st.divider()
 for k,v in [("admin_logged",False),("tries",0),("lock_until",0),("admin_tries",0),("logged_phone","")]:
     if k not in st.session_state: st.session_state[k]=v
@@ -78,7 +78,7 @@ if st.session_state.get("admin_logged"):
     if not st.session_state.admin_logged:
         ap=st.text_input("Enter Admin Password",type="password",key="admin_pass")
         if st.button("Login",key="admin_btn"):
-            admin_pw=st.secrets.get("ADMIN_PASSWORD","nsa2026")
+            admin_pw=st.secrets.get("ADMIN_PASSWORD","CHANGE_ME_IN_SECRETS_2026@")
             if st.session_state.admin_tries>=5: st.error("Admin locked.")
             elif ap==admin_pw: st.session_state.admin_logged=True;st.session_state.admin_tries=0;audit("ADMIN","Admin Login","");st.rerun()
             else: st.session_state.admin_tries+=1;audit("ADMIN","Failed Admin Login","");st.error("Wrong password")
@@ -318,25 +318,25 @@ if st.session_state.logged_phone=="":
             try: id_img=img_data(id_up,800);st.image(id_img,width=250)
             except: st.error("ID picture not opening")
         pw=st.text_input("Create Password (8+ big/small/number e.g. Nsa2026A)",type="password",key="reg_pass");cp=st.text_input("Confirm Password",type="password",key="reg_confirm")
-        if st.button("Register - Start 3 Days Free Trial",key="reg_btn"):
+        if st.button("Register - Start 1 Month Free Trial",key="reg_btn"):
             if "" in [an,loc2,ph2,pw,addr]: st.error("Fill name, location, address, phone, password")
             elif not valid_phone(ph2): st.error("Phone must be Ghana number")
             elif not strong(pw): st.error("Use e.g. Nsa2026A")
             elif pw!=cp: st.error("Passwords do not match")
             elif ph2 in artisans["phone"].tolist(): st.error("Phone already registered")
             else:
-                save(pd.concat([artisans,pd.DataFrame([{"artisan_name":an,"trade":tr,"location":loc2,"town":town2,"phone":ph2,"password":hp(pw,ph2),"recovery_code":"","experience":exp,"price_note":price,"address":addr,"profile_picture":prof_img,"availability":"Available","id_picture":id_img,"verified":"No","expiry_date":ex}])],ignore_index=True),ARTISANS)
+                ex=str(date.today()+timedelta(days=30));save(pd.concat([artisans,pd.DataFrame([{"artisan_name":an,"trade":tr,"location":loc2,"town":town2,"phone":ph2,"password":hp(pw,ph2),"recovery_code":"","experience":exp,"price_note":price,"address":addr,"profile_picture":prof_img,"availability":"Available","id_picture":id_img,"verified":"No","expiry_date":ex}])],ignore_index=True),ARTISANS)
                 st.success(f"Registered. Trial ends {ex}");st.info("Forgot password? WhatsApp admin +233246963816")
     with tab_admin:
         st.header("Admin Login");ap2=st.text_input("Admin Password",type="password",key="admin_tab_pass")
         if st.button("Login as Admin",key="admin_tab_btn"):
-            admin_pw="nsa2026"
+            admin_pw="CHANGE_ME_IN_SECRETS_2026@"
             try:
                 if "ADMIN_PASSWORD" in st.secrets: admin_pw=str(st.secrets["ADMIN_PASSWORD"])
             except Exception: pass
             if ap2==admin_pw: st.session_state.admin_logged=True;st.rerun()
             else: st.error("Wrong admin password")
-    st.sidebar.info("Artisan Trial: 3 Days\nAfter trial: GH₵50 / month\nPay MoMo: 024 696 3816\nWhatsApp: +233246963816");st.stop()
+    st.sidebar.info("Artisan Trial: 1 Month\nAfter trial: GH₵50 / month\nPay MoMo: 024 696 3816\nWhatsApp: +233246963816");st.stop()
 if time.time()-st.session_state.get("login_time",time.time())>1800:
     st.session_state.logged_phone="";st.warning("Session expired. Login again.");st.rerun()
 me_rows=artisans[artisans["phone"]==st.session_state.logged_phone]
